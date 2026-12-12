@@ -1,0 +1,4 @@
+name: risk_guard
+desc: 全局发送节流与配额（随机延迟、会话冷却、每小时/每天上限、私聊白名单）
+author: local
+version: 1.0.0

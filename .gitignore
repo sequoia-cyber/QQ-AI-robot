@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+*.log
+state.json
+cluster_result.json
+quality.json
+ref_text.json
+out/
+tmp/
+hf/
+torch/
+models/*.onnx
+*.wav
+*.mp3

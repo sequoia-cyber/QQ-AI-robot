@@ -1,0 +1,12 @@
+{
+  "_说明": "改完保存即可，插件每收到一条消息都会重新读取本文件，不用重启",
+  "open_private": false,
+  "private": [
+    "<YOUR_QQ>"
+  ],
+  "groups": [
+    "<YOUR_GROUP>"
+  ],
+  "group_require_at": true,
+  "per_user_cooldown": 8
+}

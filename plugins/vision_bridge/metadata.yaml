@@ -1,0 +1,4 @@
+name: vision_bridge
+desc: 给纯文本模型加"看图"能力——图片先由本地视觉模型转成中文描述，再交给聊天模型
+author: local
+version: 1.0.0
