@@ -152,6 +152,9 @@ audio:focus-visible{outline:3px solid var(--accent);outline-offset:4px;border-ra
 .err-text{margin:var(--space-3) 2px 0;font-size:var(--text-footnote);line-height:18px;color:var(--label);display:none}
 .err-text.show{display:block}
 
+html.embed .toolbar{display:none}
+html.embed .screen{padding-top:var(--space-5)}
+
 /* ===== 动效偏好 / 透明度 / 对比度 ===== */
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
@@ -316,6 +319,13 @@ audio:focus-visible{outline:3px solid var(--accent);outline-offset:4px;border-ra
       }
       el.appendChild(row);
     }
+    const add = document.createElement('button');
+    add.type = 'button'; add.className = 'list-row'; add.id = 'addRow';
+    add.innerHTML = '<span class="row-text"><span class="row-title" style="color:var(--accent-text)">添加音色…</span>' +
+      '<span class="row-sub">导入 MP3 或现场录音</span></span>' +
+      '<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--label-2)"><path d="M9 5l7 7-7 7"/></svg>';
+    add.addEventListener('click', openSheet);
+    el.appendChild(add);
   }
 
   async function onDelete(v, btn) {
@@ -546,6 +556,7 @@ audio:focus-visible{outline:3px solid var(--accent);outline-offset:4px;border-ra
     }
   });
 
+  if (new URLSearchParams(location.search).get('embed') === '1') document.documentElement.classList.add('embed');
   loadVoices();
 })();
 </script>

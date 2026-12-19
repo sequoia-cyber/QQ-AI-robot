@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>QQ AI Robot · 控制台</title>
+<style>
+/* ===== Tokens · apple-design/assets/apple-style.css（表意色名原样保留） ===== */
+:root{
+  color-scheme: light dark;
+  --bg:#ffffff; --bg-2:#f2f2f7; --bg-grouped:#f2f2f7; --bg-cell:#ffffff; --bg-elevated:#f2f2f7;
+  --label:#000000; --label-2:rgba(60,60,67,.73); --label-3:rgba(60,60,67,.3); --label-4:rgba(60,60,67,.18);
+  --placeholder:rgba(60,60,67,.76); --separator:rgba(60,60,67,.29);
+  --fill:rgba(120,120,128,.2); --fill-2:rgba(120,120,128,.12);
+  --switch-off:#e9e9eb; --segment-selected:#ffffff; --segment-track:rgba(118,118,128,.12);
+  --accent:#007aff; --accent-fill:#0071ec; --accent-text:#0062ce;
+  --red:#ff3b30; --green:#34c759; --orange:#ff9500; --gray:#8e8e93;
+  --glass-bg:rgba(255,255,255,.55); --glass-border:rgba(255,255,255,.6); --glass-highlight:rgba(255,255,255,.7);
+  --radius-sm:10px; --radius-md:14px; --radius-lg:22px; --radius-pill:999px;
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px; --space-6:24px; --space-8:32px;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,"Microsoft YaHei",sans-serif;
+  --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --text-title-2:1.375rem; --text-title-3:1.25rem; --text-headline:1.0625rem; --text-body:1.0625rem;
+  --text-callout:1rem; --text-subhead:.9375rem; --text-footnote:.8125rem; --text-caption-1:.75rem; --text-caption-2:.6875rem;
+  --ease-sheet:cubic-bezier(.32,.72,0,1); --dur-base:.35s; --dur-fast:.15s;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000000; --bg-2:#1c1c1e; --bg-grouped:#000000; --bg-cell:#1c1c1e; --bg-elevated:#1c1c1e;
+    --label:#ffffff; --label-2:rgba(235,235,245,.6); --label-3:rgba(235,235,245,.3); --label-4:rgba(235,235,245,.16);
+    --placeholder:rgba(235,235,245,.6); --separator:rgba(84,84,88,.6);
+    --fill:rgba(120,120,128,.36); --fill-2:rgba(120,120,128,.24);
+    --switch-off:#39393d; --segment-selected:#636366; --segment-track:rgba(118,118,128,.24);
+    --accent:#0a84ff; --accent-fill:#0974df; --accent-text:#3f9eff;
+    --red:#ff453a; --green:#30d158; --orange:#ff9f0a; --gray:#8e8e93;
+    --glass-bg:rgba(30,30,32,.55); --glass-border:rgba(255,255,255,.12); --glass-highlight:rgba(255,255,255,.12);
+  }
+}
+
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;font-size:100%}
+body{margin:0;font-family:var(--font);font-size:var(--text-body);line-height:22px;color:var(--label);
+  background:var(--bg-grouped);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+
+.t-title-3{font-size:var(--text-title-3);line-height:25px;font-weight:400;letter-spacing:-.01em}
+.t-headline{font-size:var(--text-headline);line-height:22px;font-weight:600}
+.t-footnote{font-size:var(--text-footnote);line-height:18px}
+.t-secondary{color:var(--label-2)}
+.visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* ===== 结构：窄屏单列 + 底部 tab bar；≥900px 左侧边栏 ===== */
+.main{min-height:100vh;min-height:100dvh}
+.sidebar{display:none}
+.tabbar{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 8px);transform:translateX(-50%);z-index:30;
+  display:flex;gap:2px;padding:4px;border-radius:28px;width:min(92vw,380px);justify-content:space-around;
+  background:var(--glass-bg);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+  border:.5px solid var(--glass-border);box-shadow:inset 0 1px 0 var(--glass-highlight),0 2px 10px rgba(0,0,0,.08)}
+.tabbar button{flex:1;min-height:44px;min-width:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  background:none;border:0;border-radius:var(--radius-md);color:var(--label-2);font:500 var(--text-caption-2)/1 var(--font);cursor:pointer;padding:4px 0}
+.tabbar button svg{width:22px;height:22px}
+.tabbar button[aria-current="page"]{color:var(--accent-text)}
+
+.topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:var(--space-3);min-height:52px;
+  padding:var(--space-2) clamp(16px,4vw,20px);
+  background:var(--glass-bg);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+  border-bottom:.5px solid var(--separator)}
+.topbar h1{margin:0;font-size:var(--text-headline);font-weight:600;line-height:22px}
+.topbar .sub{margin:0;font-size:var(--text-caption-1);line-height:16px;color:var(--label-2)}
+.topbar .grow{flex:1}
+.screen{max-width:860px;margin:0 auto;padding:var(--space-5) clamp(16px,4vw,24px) 104px}
+@media (min-width:900px){
+  .split{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+  .sidebar{display:flex;flex-direction:column;gap:2px;padding:var(--space-4);position:sticky;top:0;height:100vh;
+    border-right:.5px solid var(--separator);background:var(--bg-grouped)}
+  .sidebar .brand{padding:var(--space-2) var(--space-3) var(--space-4)}
+  .sidebar .brand b{display:block;font-size:var(--text-headline);font-weight:600;line-height:22px}
+  .sidebar .brand span{display:block;font-size:var(--text-caption-1);line-height:16px;color:var(--label-2);margin-top:2px}
+  .snav{display:flex;align-items:center;gap:var(--space-3);min-height:40px;padding:8px var(--space-3);width:100%;
+    border:0;border-radius:var(--radius-sm);background:none;color:var(--label);font:400 var(--text-body)/1.2 var(--font);text-align:left;cursor:pointer}
+  .snav svg{width:20px;height:20px;flex:none}
+  .snav[aria-current="page"]{background:var(--fill-2);color:var(--accent-text);font-weight:600}
+  .sidebar .foot{margin-top:auto;padding:var(--space-3);font-size:var(--text-caption-1);line-height:16px;color:var(--label-2)}
+  .tabbar{display:none}
+  .screen{padding-bottom:var(--space-8)}
+}
+
+.group-title{font-size:var(--text-footnote);font-weight:400;color:var(--label-2);margin:0 var(--space-4) var(--space-2)}
+section{margin-bottom:var(--space-6)}
+.summary{margin:0 var(--space-4) var(--space-3);font-size:var(--text-footnote);line-height:18px;color:var(--label-2)}
+.hint{margin:var(--space-2) var(--space-4) 0;font-size:var(--text-footnote);line-height:18px;color:var(--label-2)}
+
+/* ===== 列表 ===== */
+.list{background:var(--bg-cell);border-radius:var(--radius-lg);overflow:hidden}
+.list-row{position:relative;display:flex;align-items:center;gap:var(--space-3);min-height:44px;padding:10px var(--space-4);width:100%}
+button.list-row{background:none;border:0;color:var(--label);font:inherit;text-align:left;cursor:pointer}
+.list-row + .list-row::before{content:"";position:absolute;top:0;left:var(--space-4);right:0;height:.5px;background:var(--separator)}
+.row-text{min-width:0;flex:1}
+.row-title{display:block;font-size:var(--text-body);line-height:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row-sub{display:block;font-size:var(--text-footnote);line-height:18px;color:var(--label-2)}
+.chev{color:var(--label-2);flex:none;width:16px;height:16px}
+.val{color:var(--label-2);font-size:var(--text-body);text-align:right;max-width:60%;overflow-wrap:anywhere}
+
+/* ===== 服务卡行 ===== */
+.srow{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);
+  padding:var(--space-3) var(--space-4);min-height:44px}
+.srow + .srow::before{content:"";position:absolute;top:0;left:var(--space-4);right:0;height:.5px;background:var(--separator)}
+.sinfo{display:flex;align-items:flex-start;gap:var(--space-3);flex:1 1 200px;min-width:0}
+.dot{margin-top:8px;width:8px;height:8px;border-radius:50%;flex:none;background:var(--gray)}
+.dot.on{background:var(--green)} .dot.off{background:var(--gray)}
+.sname{display:block;font-size:var(--text-body);line-height:22px;font-weight:400}
+.ssub{display:block;font-size:var(--text-footnote);line-height:18px;color:var(--label-2)}
+.sact{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-left:auto;justify-content:flex-end}
+
+/* ===== 按钮 ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;
+  padding:0 var(--space-4);border:0;border-radius:var(--radius-md);font:600 var(--text-subhead)/1 var(--font);
+  cursor:pointer;transition:transform var(--dur-fast) ease-out,opacity var(--dur-fast) ease-out;white-space:nowrap}
+.btn:active{transform:scale(.97);opacity:.85}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.btn--prominent{background:var(--accent-fill);color:#ffffff}
+.btn--tinted{background:var(--fill-2);color:var(--accent-text)}
+.btn--plain{background:none;color:var(--accent-text);font-weight:400;padding:0 var(--space-3)}
+.btn--danger{background:none;color:var(--red);font-weight:400;padding:0 var(--space-3)}
+.btn--block{width:100%}
+@media (min-width:900px){.sact .btn{min-height:32px;padding:0 var(--space-3);font-size:var(--text-footnote)}}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+/* ===== 内嵌页 ===== */
+.frame-card{background:var(--bg-cell);border-radius:var(--radius-lg);overflow:hidden}
+.frame-bar{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-4);min-height:44px;border-bottom:.5px solid var(--separator)}
+.frame-bar .t{font-weight:600;font-size:var(--text-subhead)}
+.frame-bar .sub{font-size:var(--text-footnote);color:var(--label-2);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frame-bar a{color:var(--accent-text);font-size:var(--text-subhead);text-decoration:none;padding:10px 4px}
+iframe{display:block;width:100%;height:calc(100dvh - 250px);min-height:520px;border:0;background:var(--bg-cell)}
+@media (min-width:900px){iframe{height:calc(100vh - 210px)}}
+.empty{padding:var(--space-6) var(--space-4);text-align:center}
+.empty b{display:block;font-size:var(--text-headline);font-weight:600;margin-bottom:4px}
+.empty span{display:block;font-size:var(--text-footnote);color:var(--label-2)}
+
+/* ===== 日志面板 ===== */
+.scrim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.4)}
+.log-wrap{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;padding:0}
+.log-panel{width:100%;max-width:760px;max-height:86vh;display:flex;flex-direction:column;background:var(--bg-cell);
+  border-radius:var(--radius-lg) var(--radius-lg) 0 0;padding:var(--space-2) var(--space-4) calc(env(safe-area-inset-bottom) + var(--space-4))}
+.log-head{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-1) 0 var(--space-2)}
+.log-head b{font-size:var(--text-headline);font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log-path{font-size:var(--text-caption-1);line-height:16px;color:var(--label-2);font-family:var(--font-mono);overflow-wrap:anywhere;padding-bottom:var(--space-2)}
+.log-panel pre{margin:0;flex:1;overflow:auto;background:var(--bg-2);border-radius:var(--radius-md);padding:var(--space-3);
+  font:12px/1.55 var(--font-mono);color:var(--label);white-space:pre-wrap;word-break:break-all;min-height:180px}
+@media (min-width:700px){
+  .log-wrap{align-items:center;padding:var(--space-5)}
+  .log-panel{border-radius:var(--radius-lg);max-height:82vh}
+}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+@media (prefers-reduced-transparency: reduce){
+  .topbar,.tabbar{background:var(--bg-elevated);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media (prefers-contrast: more){
+  :root{--label-2:rgba(60,60,67,.85);--separator:rgba(60,60,67,.7)}
+  @media (prefers-color-scheme: dark){:root{--label-2:rgba(235,235,245,.85);--separator:rgba(235,235,245,.5)}}
+}
+</style>
+</head>
+<body>
+<div class="split">
+  <aside class="sidebar" aria-label="主导航">
+    <div class="brand"><b>QQ AI Robot</b><span>NapCat · AstrBot · Ollama</span></div>
+    <button class="snav" type="button" data-tab="overview" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>
+      总览
+    </button>
+    <button class="snav" type="button" data-tab="clone">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
+      语音克隆
+    </button>
+    <button class="snav" type="button" data-tab="call">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4h3l1.5 4-2 1.5a12 12 0 0 0 5.5 5.5L16 13l4 1.5v3a2 2 0 0 1-2 2A14 14 0 0 1 4.5 6a2 2 0 0 1 2-2Z"/></svg>
+      语音通话
+    </button>
+    <button class="snav" type="button" data-tab="config">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/><circle cx="9" cy="7" r="2" fill="var(--bg-cell)"/><circle cx="15" cy="12" r="2" fill="var(--bg-cell)"/><circle cx="8" cy="17" r="2" fill="var(--bg-cell)"/></svg>
+      配置
+    </button>
+    <div class="foot">控制台只在本机运行<br>http://127.0.0.1:6100</div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="pageTitle">总览</h1>
+        <p class="sub" id="pageSub">服务状态与入口</p>
+      </div>
+      <div class="grow"></div>
+      <button class="btn btn--prominent" id="startAll" type="button">一键启动全部</button>
+    </header>
+
+    <main class="screen">
+      <div id="tab-overview">
+        <section aria-labelledby="svc-h">
+          <h2 class="group-title" id="svc-h" style="text-transform:none">服务</h2>
+          <p class="summary" id="summary">检查中…</p>
+          <div class="list" id="svcList" role="list"></div>
+        </section>
+        <section aria-labelledby="link-h">
+          <h2 class="group-title" id="link-h">入口</h2>
+          <div class="list" id="linkList" role="list"></div>
+        </section>
+      </div>
+
+      <div id="tab-clone" hidden>
+        <div class="frame-card">
+          <div class="frame-bar">
+            <span class="t">语音克隆</span>
+            <span class="sub">独立入口 127.0.0.1:8002</span>
+            <a href="http://127.0.0.1:8002/" target="_blank" rel="noopener">新窗口打开 ↗</a>
+          </div>
+          <iframe id="f-clone" title="语音克隆" src="about:blank" loading="lazy"></iframe>
+        </div>
+        <p class="hint" style="margin-left:0;margin-right:0">导入 MP3 或现场录音添加音色，再输入文字合成。</p>
+      </div>
+
+      <div id="tab-call" hidden>
+        <div class="frame-card">
+          <div class="frame-bar">
+            <span class="t">语音通话</span>
+            <span class="sub">127.0.0.1:6888 · 密码 voicecall</span>
+            <a href="http://127.0.0.1:6888/" target="_blank" rel="noopener">新窗口打开 ↗</a>
+          </div>
+          <iframe id="f-call" title="语音通话" src="about:blank" loading="lazy"></iframe>
+        </div>
+        <p class="hint" style="margin-left:0;margin-right:0">电脑浏览器可直接使用；手机需 HTTPS 并让 AstrBot 监听 0.0.0.0。</p>
+      </div>
+
+      <div id="tab-config" hidden>
+        <section aria-labelledby="cfg-h">
+          <h2 class="group-title" id="cfg-h">当前配置</h2>
+          <div class="list" id="cfgList" role="list"></div>
+          <p class="hint">改人格 / 模型：AstrBot 面板 → 人格、服务提供商；改风控：astrbot\data\plugins\risk_guard\whitelist.json（改完即生效）。</p>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<nav class="tabbar" aria-label="主导航">
+  <button type="button" data-tab="overview" aria-current="page">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>
+    总览
+  </button>
+  <button type="button" data-tab="clone">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
+    克隆
+  </button>
+  <button type="button" data-tab="call">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4h3l1.5 4-2 1.5a12 12 0 0 0 5.5 5.5L16 13l4 1.5v3a2 2 0 0 1-2 2A14 14 0 0 1 4.5 6a2 2 0 0 1 2-2Z"/></svg>
+    通话
+  </button>
+  <button type="button" data-tab="config">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/><circle cx="9" cy="7" r="2" fill="var(--bg-cell)"/><circle cx="15" cy="12" r="2" fill="var(--bg-cell)"/><circle cx="8" cy="17" r="2" fill="var(--bg-cell)"/></svg>
+    配置
+  </button>
+</nav>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="log-wrap" id="logWrap" hidden>
+  <div class="log-panel" role="dialog" aria-modal="true" aria-labelledby="logTitle">
+    <div class="log-head">
+      <b id="logTitle">日志</b>
+      <button class="btn btn--tinted" id="logRefresh" type="button" style="min-height:36px;padding:0 14px;font-size:15px">刷新</button>
+      <button class="btn btn--plain" id="logClose" type="button">关闭</button>
+    </div>
+    <div class="log-path" id="logPath"></div>
+    <pre id="logText" tabindex="0">加载中…</pre>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+  const TITLES = {
+    overview: ['总览', '服务状态与入口'],
+    clone: ['语音克隆', '导入 MP3 或现场录音，克隆声线'],
+    call: ['语音通话', '浏览器直接拨打'],
+    config: ['配置', '当前生效的设置'],
+  };
+  const state = { services: [], links: [], tab: 'overview', logSid: null, logTimer: null, loaded: {} };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  // ---------- tabs ----------
+  function setTab(t) {
+    state.tab = t;
+    $$('[data-tab]').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === t) || b.setAttribute('aria-current', b.dataset.tab === t ? 'page' : 'false'));
+    $$('.tabbar [data-tab], .sidebar [data-tab]').forEach(b => {
+      if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    ['overview', 'clone', 'call', 'config'].forEach(x => { $('#tab-' + x).hidden = x !== t; });
+    $('#pageTitle').textContent = TITLES[t][0];
+    $('#pageSub').textContent = TITLES[t][1];
+    if (t === 'clone' && !state.loaded.clone) { $('#f-clone').src = 'http://127.0.0.1:8002/?embed=1'; state.loaded.clone = true; }
+    if (t === 'call' && !state.loaded.call) { $('#f-call').src = 'http://127.0.0.1:6888/'; state.loaded.call = true; }
+    if (t === 'config') loadInfo();
+  }
+  $$('.tabbar [data-tab], .sidebar [data-tab]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+
+  // ---------- 数据 ----------
+  async function api(u, opt) {
+    const r = await fetch(u, opt);
+    let d = null; try { d = await r.json(); } catch (_) {}
+    if (!r.ok) throw new Error((d && (d.msg || d.error)) || ('HTTP ' + r.status));
+    return d;
+  }
+
+  const btn = (label, cls, fn, disabled) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn ' + cls; b.textContent = label;
+    if (disabled) b.disabled = true;
+    b.addEventListener('click', fn);
+    return b;
+  };
+
+  function renderServices() {
+    const list = $('#svcList'); list.innerHTML = '';
+    const up = state.services.filter(s => s.up).length;
+    $('#summary').textContent = `共 ${state.services.length} 个服务 · ${up} 在线 · ${state.services.length - up} 离线`;
+    for (const s of state.services) {
+      const row = document.createElement('div'); row.className = 'srow'; row.setAttribute('role', 'listitem');
+      const info = document.createElement('div'); info.className = 'sinfo';
+      info.innerHTML = `<span class="dot ${s.up ? 'on' : 'off'}" aria-hidden="true"></span>
+        <div class="row-text"><span class="sname">${esc(s.name)}</span>
+        <span class="ssub">${s.up ? '运行中' + (s.pids && s.pids.length ? ' · PID ' + s.pids.join(', ') : '') : '已停止'} · :${s.port}</span></div>`;
+      const sub = document.createElement('span'); sub.className = 'visually-hidden';
+      info.appendChild(sub);
+      const act = document.createElement('div'); act.className = 'sact';
+      if (s.up) act.appendChild(btn('停止', 'btn--danger', e => svc('stop', s, e.currentTarget)));
+      else act.appendChild(btn('启动', 'btn--tinted', e => svc('start', s, e.currentTarget)));
+      act.appendChild(btn('重启', 'btn--plain', e => svc('restart', s, e.currentTarget)));
+      act.appendChild(btn('日志', 'btn--plain', () => openLog(s)));
+      row.appendChild(info); row.appendChild(act); list.appendChild(row);
+    }
+  }
+
+  function renderLinks() {
+    const list = $('#linkList'); list.innerHTML = '';
+    for (const l of state.links) {
+      const row = document.createElement('button'); row.type = 'button'; row.className = 'list-row'; row.setAttribute('role', 'listitem');
+      row.innerHTML = `<span class="row-text"><span class="row-title">${esc(l.name)}</span>
+        <span class="row-sub">${l.up ? '在线' : '离线'} · :${l.port}${l.password ? ' · 密码 ' + esc(l.password) : ''}</span></span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
+      row.addEventListener('click', () => {
+        if (l.id === 'clone') setTab('clone');
+        else if (l.id === 'call') setTab('call');
+        else window.open(l.url, '_blank', 'noopener');
+      });
+      list.appendChild(row);
+    }
+  }
+
+  async function refresh() {
+    try {
+      const d = await api('/api/status');
+      state.services = d.services; state.links = d.links;
+      renderServices(); renderLinks();
+    } catch (e) {
+      $('#summary').textContent = '状态获取失败：' + e.message;
+    }
+  }
+
+  async function svc(action, s, b) {
+    b.disabled = true; const old = b.textContent; b.textContent = '…';
+    try {
+      await api('/api/' + action + '/' + s.id, { method: 'POST' });
+      await new Promise(r => setTimeout(r, 1600));
+      await refresh();
+    } catch (e) {
+      b.disabled = false; b.textContent = old;
+      $('#summary').textContent = s.name + ' ' + old + '失败：' + e.message;
+    }
+  }
+
+  $('#startAll').addEventListener('click', async e => {
+    const b = e.currentTarget; b.disabled = true; b.textContent = '启动中…';
+    try { await api('/api/start-all', { method: 'POST' }); } catch (err) { $('#summary').textContent = '启动失败：' + err.message; }
+    await new Promise(r => setTimeout(r, 1800));
+    b.disabled = false; b.textContent = '一键启动全部';
+    refresh();
+  });
+
+  // ---------- 配置 ----------
+  async function loadInfo() {
+    const el = $('#cfgList');
+    try {
+      const i = await api('/api/info');
+      const rows = [
+        ['聊天模型', i.model], ['视觉模型', i.vision], ['TTS 音色', i.tts_voice],
+        ['TTS 触发概率', i.tts_prob], ['私聊白名单', JSON.stringify((i.whitelist || {}).private || [])],
+        ['群白名单', JSON.stringify((i.whitelist || {}).groups || [])], ['开放私聊', String((i.whitelist || {}).open_private)],
+      ];
+      el.innerHTML = rows.map(([k, v]) => `<div class="list-row" role="listitem"><span class="row-text"><span class="row-title">${esc(k)}</span></span><span class="val">${esc(v)}</span></div>`).join('');
+    } catch (e) {
+      el.innerHTML = `<div class="list-row"><span class="row-text"><span class="row-sub">读取失败：${esc(e.message)}</span></span></div>`;
+    }
+  }
+
+  // ---------- 日志 ----------
+  async function fillLog() {
+    try {
+      const d = await api('/api/logs/' + state.logSid + '?lines=80');
+      $('#logText').textContent = d.text || d.msg || '';
+    } catch (e) { $('#logText').textContent = '读取失败：' + e.message; }
+  }
+  function openLog(s) {
+    state.logSid = s.id;
+    $('#logTitle').textContent = s.name + ' 日志';
+    $('#logPath').textContent = s.log || '';
+    $('#logText').textContent = '加载中…';
+    $('#logWrap').hidden = false; $('#scrim').hidden = false;
+    fillLog();
+    clearInterval(state.logTimer);
+    state.logTimer = setInterval(() => { if (!$('#logWrap').hidden) fillLog(); }, 2500);
+    $('#logClose').focus();
+  }
+  function closeLog() {
+    $('#logWrap').hidden = true; $('#scrim').hidden = true;
+    clearInterval(state.logTimer); state.logSid = null;
+  }
+  $('#logClose').addEventListener('click', closeLog);
+  $('#logRefresh').addEventListener('click', fillLog);
+  $('#scrim').addEventListener('click', closeLog);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#logWrap').hidden) closeLog(); });
+
+  const qtab = new URLSearchParams(location.search).get('tab');
+  if (qtab && TITLES[qtab]) setTab(qtab);
+  refresh();
+  setInterval(() => { if (state.tab === 'overview') refresh(); }, 5000);
+})();
+</script>
+</body>
+</html>
