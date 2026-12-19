@@ -70,11 +70,12 @@ def _to_array(path: str):
     os.makedirs(tmpdir, exist_ok=True)
     wav = os.path.join(tmpdir, os.path.basename(path) + ".16k.wav")
     proc = subprocess.run(
-        ["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-ar", "16000", "-ac", "1", wav],
-        capture_output=True,
+        ["ffmpeg", "-y", "-nostdin", "-loglevel", "error", "-i", path, "-ar", "16000", "-ac", "1", wav],
+        capture_output=True, stdin=subprocess.DEVNULL,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     if proc.returncode != 0:
-        raise RuntimeError(f"ffmpeg 转换失败: {proc.stderr.decode('utf-8','ignore')[:300]}")
+        raise RuntimeError(f"ffmpeg 转换失败: rc={proc.returncode} {proc.stderr.decode('utf-8','ignore')[:300]}")
     try:
         with wave.open(wav, "rb") as w:
             raw = w.readframes(w.getnframes())

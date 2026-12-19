@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>语音克隆</title>
+<style>
+/* ===== Tokens（来自 apple-design/assets/apple-style.css，表意色名保持不变） ===== */
+:root{
+  color-scheme: light dark;
+  --bg:#ffffff; --bg-2:#f2f2f7; --bg-grouped:#f2f2f7; --bg-cell:#ffffff; --bg-elevated:#f2f2f7;
+  --label:#000000; --label-2:rgba(60,60,67,.73); --label-3:rgba(60,60,67,.3); --label-4:rgba(60,60,67,.18);
+  --placeholder:rgba(60,60,67,.76); --separator:rgba(60,60,67,.29);
+  --fill:rgba(120,120,128,.2); --fill-2:rgba(120,120,128,.12);
+  --switch-off:#e9e9eb; --segment-selected:#ffffff; --segment-track:rgba(118,118,128,.12);
+  --accent:#007aff; --accent-fill:#0071ec; --accent-text:#0062ce;
+  --red:#ff3b30; --green:#34c759; --orange:#ff9500; --gray:#8e8e93;
+  --glass-bg:rgba(255,255,255,.55); --glass-border:rgba(255,255,255,.6); --glass-highlight:rgba(255,255,255,.7);
+  --radius-sm:10px; --radius-md:14px; --radius-lg:22px; --radius-pill:999px;
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px; --space-6:24px; --space-8:32px;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,"Microsoft YaHei",sans-serif;
+  --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --text-title-2:1.375rem; --text-title-3:1.25rem; --text-headline:1.0625rem; --text-body:1.0625rem;
+  --text-callout:1rem; --text-subhead:.9375rem; --text-footnote:.8125rem; --text-caption-1:.75rem; --text-caption-2:.6875rem;
+  --ease-sheet:cubic-bezier(.32,.72,0,1); --dur-base:.35s; --dur-fast:.15s;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000000; --bg-2:#1c1c1e; --bg-grouped:#000000; --bg-cell:#1c1c1e; --bg-elevated:#1c1c1e;
+    --label:#ffffff; --label-2:rgba(235,235,245,.6); --label-3:rgba(235,235,245,.3); --label-4:rgba(235,235,245,.16);
+    --placeholder:rgba(235,235,245,.6); --separator:rgba(84,84,88,.6);
+    --fill:rgba(120,120,128,.36); --fill-2:rgba(120,120,128,.24);
+    --switch-off:#39393d; --segment-selected:#636366; --segment-track:rgba(118,118,128,.24);
+    --accent:#0a84ff; --accent-fill:#0974df; --accent-text:#3f9eff;
+    --red:#ff453a; --green:#30d158; --orange:#ff9f0a; --gray:#8e8e93;
+    --glass-bg:rgba(30,30,32,.55); --glass-border:rgba(255,255,255,.12); --glass-highlight:rgba(255,255,255,.12);
+  }
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;font-size:100%}
+body{margin:0;font-family:var(--font);font-size:var(--text-body);line-height:22px;color:var(--label);
+  background:var(--bg-grouped);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+
+.t-title-2{font-size:var(--text-title-2);line-height:28px;font-weight:400;letter-spacing:-.015em}
+.t-title-3{font-size:var(--text-title-3);line-height:25px;font-weight:400;letter-spacing:-.01em}
+.t-headline{font-size:var(--text-headline);line-height:22px;font-weight:600}
+.t-body{font-size:var(--text-body);line-height:22px}
+.t-footnote{font-size:var(--text-footnote);line-height:18px}
+.t-secondary{color:var(--label-2)}
+.visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* ===== 布局 ===== */
+.app{min-height:100vh;min-height:100dvh}
+.toolbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:var(--space-3);
+  min-height:52px;padding:var(--space-2) clamp(16px,4vw,20px);
+  background:var(--glass-bg);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+  border-bottom:.5px solid var(--separator)}
+.toolbar h1{font-size:var(--text-headline);font-weight:600;line-height:22px;margin:0}
+.toolbar .sub{font-size:var(--text-caption-1);line-height:16px;color:var(--label-2);margin:0}
+.toolbar .grow{flex:1}
+.screen{padding:var(--space-5) clamp(16px,4vw,20px) 96px;max-width:680px;margin:0 auto}
+@media (min-width:900px){.screen{padding-top:var(--space-8)}}
+
+.group-title{font-size:var(--text-footnote);font-weight:400;color:var(--label-2);text-transform:uppercase;
+  letter-spacing:-.01em;margin:0 var(--space-4) var(--space-2)}
+section{margin-bottom:var(--space-6)}
+section h2{margin:0 0 var(--space-2)}
+.hint{margin:var(--space-2) 2px 0;color:var(--label-2)}
+
+/* ===== 卡片 / 列表 ===== */
+.card{background:var(--bg-cell);border-radius:var(--radius-lg);padding:var(--space-4)}
+.list{background:var(--bg-cell);border-radius:var(--radius-lg);overflow:hidden}
+.list-row{position:relative;display:flex;align-items:center;gap:var(--space-3);min-height:44px;
+  padding:10px var(--space-4);width:100%;background:none;border:0;color:var(--label);font:inherit;text-align:left}
+button.list-row,[role="radio"]{cursor:pointer}
+.list-row + .list-row::before{content:"";position:absolute;top:0;left:var(--space-4);right:0;height:.5px;background:var(--separator)}
+.row-main{display:flex;align-items:center;gap:var(--space-3);flex:1;min-height:44px;min-width:0;
+  background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.row-text{min-width:0;flex:1}
+.row-title{display:block;font-size:var(--text-body);line-height:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row-sub{display:block;font-size:var(--text-footnote);line-height:18px;color:var(--label-2)}
+.check{width:20px;height:20px;flex:none;color:var(--accent);opacity:0}
+[role="radio"][aria-checked="true"] .check{opacity:1}
+.row-del{min-height:44px;min-width:44px;padding:0 var(--space-2);border:0;border-radius:var(--radius-sm);
+  background:none;color:var(--accent-text);font:400 var(--text-subhead)/1 var(--font);cursor:pointer}
+.row-del.confirm{color:var(--red);font-weight:600}
+
+/* ===== 表单 ===== */
+textarea.field{width:100%;display:block;min-height:112px;padding:12px var(--space-4);border:0;border-radius:var(--radius-md);
+  background:var(--fill-2);color:var(--label);font:400 var(--text-body)/1.45 var(--font);resize:vertical}
+textarea.field::placeholder{color:var(--placeholder)}
+textarea.field:focus,input.field:focus{outline:2px solid var(--accent);outline-offset:0}
+input.field{width:100%;min-height:44px;padding:0 var(--space-4);border:0;border-radius:var(--radius-md);
+  background:var(--fill-2);color:var(--label);font:400 var(--text-body)/1.2 var(--font)}
+input.field::placeholder{color:var(--placeholder)}
+.field-label{display:block;margin:var(--space-4) 2px var(--space-2);color:var(--label-2);font-size:var(--text-footnote);line-height:18px}
+
+/* ===== 按钮 ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:44px;min-width:44px;
+  padding:0 var(--space-5);border:0;border-radius:var(--radius-md);font:600 var(--text-headline)/1 var(--font);
+  cursor:pointer;transition:transform var(--dur-fast) ease-out,opacity var(--dur-fast) ease-out}
+.btn:active{transform:scale(.97);opacity:.85}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.btn--prominent{background:var(--accent-fill);color:#fff}
+.btn--tinted{background:var(--fill-2);color:var(--accent-text)}
+.btn--plain{background:none;color:var(--accent-text);font-weight:400;padding:0 var(--space-3)}
+.btn--block{width:100%}
+.btn--small{min-height:44px;padding:0 var(--space-4);font-size:var(--text-subhead);font-weight:600}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+/* ===== 分段控件 ===== */
+.segmented{display:inline-flex;padding:2px;border-radius:9px;background:var(--segment-track);gap:2px}
+.segmented button{position:relative;min-height:32px;min-width:44px;padding:0 var(--space-3);border:0;border-radius:7px;
+  background:none;color:var(--label);font:500 var(--text-subhead)/1 var(--font);cursor:pointer}
+.segmented button::before{content:"";position:absolute;inset:-6px -2px}
+.segmented button[aria-pressed="true"]{background:var(--segment-selected);
+  box-shadow:0 1px 2px rgba(0,0,0,.12),0 3px 8px rgba(0,0,0,.06)}
+
+/* ===== 合成结果 ===== */
+.between{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);margin:var(--space-3) 0 var(--space-4);flex-wrap:wrap}
+.st-row{display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-3);min-height:18px;color:var(--label-2);
+  font-size:var(--text-footnote);line-height:18px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex:none;display:none}
+.st-row.busy .dot{display:block;background:var(--orange);animation:pulse 1.2s ease-in-out infinite}
+.st-row.err .dot{display:block;background:var(--red)}
+@keyframes pulse{50%{opacity:.35}}
+audio{width:100%;display:block}
+audio:focus-visible{outline:3px solid var(--accent);outline-offset:4px;border-radius:8px}
+.res-actions{display:flex;align-items:center;gap:var(--space-3);margin-top:var(--space-3);flex-wrap:wrap}
+.res-actions .meta{color:var(--label-2);font-size:var(--text-footnote);line-height:18px}
+
+/* ===== 弹层：添加音色（底部上滑 sheet，宽屏居中） ===== */
+.scrim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.4)}
+.sheet-wrap{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
+.sheet{pointer-events:auto;width:100%;max-width:560px;max-height:92vh;overflow:auto;overscroll-behavior:contain;
+  background:var(--bg-cell);border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+  padding:var(--space-2) clamp(16px,4vw,20px) calc(env(safe-area-inset-bottom) + var(--space-6));
+  box-shadow:0 -8px 32px rgba(0,0,0,.18);transform:translateY(100%);transition:transform var(--dur-base) var(--ease-sheet)}
+.sheet.open{transform:translateY(0)}
+@media (min-width:700px){
+  .sheet-wrap{align-items:center}
+  .sheet{border-radius:var(--radius-lg);max-height:88vh;transform:translateY(12px);opacity:0;transition:transform var(--dur-base) var(--ease-sheet),opacity var(--dur-base) var(--ease-sheet)}
+  .sheet.open{transform:none;opacity:1}
+}
+.sheet-grabber{width:36px;height:5px;margin:0 auto var(--space-3);border-radius:var(--radius-pill);background:var(--label-4)}
+.sheet h2{margin:0 0 var(--space-1)}
+.sheet .lead{margin:0 0 var(--space-4);color:var(--label-2)}
+.mini{background:var(--fill-2);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);margin-top:var(--space-3)}
+.actions{display:flex;justify-content:flex-end;gap:var(--space-2);margin-top:var(--space-5);flex-wrap:wrap}
+.err-text{margin:var(--space-3) 2px 0;font-size:var(--text-footnote);line-height:18px;color:var(--label);display:none}
+.err-text.show{display:block}
+
+/* ===== 动效偏好 / 透明度 / 对比度 ===== */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+@media (prefers-reduced-transparency: reduce){
+  .toolbar{background:var(--bg-elevated);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media (prefers-contrast: more){
+  :root{--label-2:rgba(60,60,67,.85);--separator:rgba(60,60,67,.7)}
+  @media (prefers-color-scheme: dark){:root{--label-2:rgba(235,235,245,.85);--separator:rgba(235,235,245,.5)}}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="toolbar">
+    <div>
+      <h1>语音克隆</h1>
+      <p class="sub">F5-TTS · 本地离线</p>
+    </div>
+    <div class="grow"></div>
+    <button class="btn btn--tinted btn--small" id="openAdd" type="button">添加音色</button>
+  </header>
+
+  <main class="screen">
+    <section aria-labelledby="voice-h">
+      <h2 class="group-title" id="voice-h">音色</h2>
+      <div class="list" id="voiceList" role="radiogroup" aria-labelledby="voice-h">
+        <div class="list-row"><span class="row-sub">加载中…</span></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="text-h">
+      <h2 class="group-title" id="text-h">合成文本</h2>
+      <div class="card">
+        <label class="visually-hidden" for="txt">要朗读的文本</label>
+        <textarea class="field" id="txt" maxlength="400" placeholder="输入要合成的话语…">嗯……你说这个啊，我想想。其实我也没太想明白，反正先这样吧。</textarea>
+        <div class="between">
+          <span class="t-footnote t-secondary" id="count" aria-live="off">0 字</span>
+          <div class="segmented" role="group" aria-label="语速">
+            <button type="button" data-speed="0.9" aria-pressed="false">慢</button>
+            <button type="button" data-speed="1" aria-pressed="true">正常</button>
+            <button type="button" data-speed="1.1" aria-pressed="false">快</button>
+          </div>
+        </div>
+        <button class="btn btn--prominent btn--block" id="go" type="button">生成语音</button>
+        <p class="st-row" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="statusText"></span></p>
+        <p class="hint" style="font-size:var(--text-footnote);line-height:18px">首次生成需要加载模型，约 7 秒；之后每句 2 秒左右。</p>
+      </div>
+    </section>
+
+    <section id="result" hidden aria-labelledby="res-h">
+      <h2 class="group-title" id="res-h">结果</h2>
+      <div class="card">
+        <audio id="au" controls preload="auto"></audio>
+        <div class="res-actions">
+          <button class="btn btn--tinted btn--small" id="dl" type="button">下载 WAV</button>
+          <span class="meta" id="meta"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 添加音色 -->
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet-wrap" id="sheetWrap" hidden>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-grabber" aria-hidden="true"></div>
+    <h2 class="t-title-3" id="sheetTitle">添加音色</h2>
+    <p class="lead t-footnote t-secondary">导入 MP3 或现场录音，克隆这段声音的声线。音频只留在本机，不会上传到外部。</p>
+
+    <label class="field-label" for="vname">名称（可不填）</label>
+    <input class="field" id="vname" maxlength="20" placeholder="例如：我的声音" autocomplete="off">
+
+    <div class="field-label" id="srcLabel">音频来源</div>
+    <div class="list" role="group" aria-labelledby="srcLabel">
+      <button class="list-row" id="pickFile" type="button">
+        <span class="row-text"><span class="row-title">选择音频文件</span><span class="row-sub">MP3、WAV、M4A、OGG…</span></span>
+        <span class="t-secondary" aria-hidden="true">›</span>
+      </button>
+      <input id="file" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm" hidden>
+      <button class="list-row" id="rec" type="button">
+        <span class="row-text"><span class="row-title" id="recTitle">现场录音</span><span class="row-sub" id="recSub">用麦克风录一段 5–15 秒的话</span></span>
+        <span class="t-secondary" id="recTime" aria-hidden="true"></span>
+      </button>
+    </div>
+
+    <div class="mini" id="audioCard" hidden>
+      <audio id="pv" controls></audio>
+      <div class="row-sub" id="audioMeta" style="margin-top:6px"></div>
+    </div>
+
+    <label class="field-label" for="vtext">参考文本 <span style="text-transform:none">（音频里说的原话）</span></label>
+    <textarea class="field" id="vtext" style="min-height:76px" maxlength="300" placeholder="把这段音频里说的话原样写下来…"></textarea>
+    <div style="margin-top:var(--space-2)">
+      <button class="btn btn--tinted btn--small" id="asr" type="button">自动识别文字</button>
+    </div>
+
+    <p class="err-text" id="sheetErr" role="alert"></p>
+
+    <div class="actions">
+      <button class="btn btn--plain" id="cancel" type="button">取消</button>
+      <button class="btn btn--prominent" id="save" type="button" disabled>保存音色</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const state = { voices: [], selected: null, speed: 1, blob: null, blobUrl: null,
+                  recording: false, recorder: null, chunks: [], recStart: 0, recTimer: null,
+                  lastUrl: null, delArmed: null };
+
+  // ---------- 工具 ----------
+  async function jfetch(url, opt) {
+    const r = await fetch(url, opt);
+    let d = null;
+    try { d = await r.json(); } catch (_) {}
+    if (!r.ok) throw new Error((d && (d.error || d.msg)) || ('HTTP ' + r.status));
+    return d;
+  }
+  const fmtSec = s => (isFinite(s) ? s.toFixed(1) + ' 秒' : '—');
+  const extOf = t => t.includes('ogg') ? 'ogg' : t.includes('mpeg') ? 'mp3' : t.includes('wav') ? 'wav' : t.includes('mp4') ? 'm4a' : 'webm';
+  const isChinese = t => /[\u4e00-\u9fff]/.test(t);
+
+  // ---------- 音色列表 ----------
+  async function loadVoices() {
+    try {
+      const d = await jfetch('/api/voices');
+      state.voices = d.voices;
+      if (!state.selected || !state.voices.some(v => v.id === state.selected)) state.selected = d.default;
+      renderVoices();
+    } catch (e) {
+      $('#voiceList').innerHTML = '<div class="list-row"><span class="row-sub">音色加载失败：' + esc(e.message) + '</span></div>';
+    }
+  }
+  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  function renderVoices() {
+    const el = $('#voiceList');
+    el.innerHTML = '';
+    for (const v of state.voices) {
+      const row = document.createElement('div');
+      row.className = 'list-row';
+      const main = document.createElement('button');
+      main.type = 'button'; main.className = 'row-main';
+      main.setAttribute('role', 'radio');
+      main.setAttribute('aria-checked', String(v.id === state.selected));
+      main.innerHTML = `<span class="row-text"><span class="row-title">${esc(v.label)}</span>` +
+        `<span class="row-sub">${v.builtin ? '内置音色' : '自定义音色'} · ${fmtSec(v.duration)}</span></span>` +
+        `<svg class="check" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6 7.4-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      main.addEventListener('click', () => { state.selected = v.id; renderVoices(); });
+      row.appendChild(main);
+      if (!v.builtin) {
+        const del = document.createElement('button');
+        del.type = 'button'; del.className = 'row-del'; del.textContent = '删除';
+        del.setAttribute('aria-label', '删除音色 ' + v.label);
+        del.addEventListener('click', () => onDelete(v, del));
+        row.appendChild(del);
+      }
+      el.appendChild(row);
+    }
+  }
+
+  async function onDelete(v, btn) {
+    if (state.delArmed !== v.id) {
+      if (state.delArmed) renderVoices();
+      state.delArmed = v.id;
+      btn.textContent = '确认删除'; btn.classList.add('confirm');
+      setTimeout(() => { if (state.delArmed === v.id) { state.delArmed = null; renderVoices(); } }, 3000);
+      return;
+    }
+    state.delArmed = null;
+    try {
+      await jfetch('/api/voices/' + encodeURIComponent(v.id), { method: 'DELETE' });
+      if (state.selected === v.id) state.selected = null;
+      await loadVoices();
+    } catch (e) { setStatus('err', '删除失败：' + e.message); }
+  }
+
+  // ---------- 合成 ----------
+  const txt = $('#txt'), statusEl = $('#status');
+  function setStatus(kind, text) {
+    statusEl.className = 'st-row' + (kind ? ' ' + kind : '');
+    statusEl.querySelector('#statusText').textContent = text || '';
+  }
+  function updateCount() { $('#count').textContent = txt.value.trim().length + ' 字'; }
+  txt.addEventListener('input', updateCount); updateCount();
+
+  document.querySelectorAll('.segmented button').forEach(b => {
+    b.addEventListener('click', () => {
+      state.speed = parseFloat(b.dataset.speed);
+      document.querySelectorAll('.segmented button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    });
+  });
+
+  $('#go').addEventListener('click', async () => {
+    const text = txt.value.trim();
+    if (!text) { setStatus('err', '先写点什么再生成。'); txt.focus(); return; }
+    if (!state.selected) { setStatus('err', '请先选择一个音色。'); return; }
+    const btn = $('#go');
+    btn.disabled = true; btn.textContent = '生成中…';
+    setStatus('busy', '正在合成…');
+    const t0 = performance.now();
+    try {
+      const r = await fetch('/v1/audio/speech', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ input: text, voice: state.selected, speed: state.speed })
+      });
+      if (!r.ok) {
+        let msg = 'HTTP ' + r.status;
+        try { const d = await r.json(); msg = d.error || d.detail || msg; } catch (_) {}
+        throw new Error(msg);
+      }
+      const blob = await r.blob();
+      if (state.lastUrl) URL.revokeObjectURL(state.lastUrl);
+      state.lastUrl = URL.createObjectURL(blob);
+      $('#au').src = state.lastUrl;
+      $('#result').hidden = false;
+      const sec = ((performance.now() - t0) / 1000).toFixed(1);
+      $('#meta').textContent = `耗时 ${sec} 秒 · ${(blob.size / 1024).toFixed(0)} KB`;
+      setStatus('', `完成 · ${sec} 秒`);
+      $('#au').play().catch(() => {});
+      $('#result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (e) {
+      setStatus('err', '合成失败：' + e.message);
+    } finally {
+      btn.disabled = false; btn.textContent = '生成语音';
+    }
+  });
+
+  $('#dl').addEventListener('click', () => {
+    if (!state.lastUrl) return;
+    const a = document.createElement('a');
+    a.href = state.lastUrl; a.download = 'voice_' + Date.now() + '.wav'; a.click();
+  });
+
+  // ---------- 添加音色 sheet ----------
+  const sheet = $('#sheet'), wrap = $('#sheetWrap'), scrim = $('#scrim');
+  function openSheet() {
+    wrap.hidden = false; scrim.hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.add('open')));
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => $('#vname').focus(), 60);
+  }
+  function closeSheet() {
+    sheet.classList.remove('open');
+    document.body.style.overflow = '';
+    stopRecording(true);
+    setTimeout(() => { wrap.hidden = true; scrim.hidden = true; }, 320);
+    resetSheet();
+    $('#openAdd').focus();
+  }
+  function resetSheet() {
+    $('#vname').value = ''; $('#vtext').value = '';
+    $('#audioCard').hidden = true; $('#pv').removeAttribute('src');
+    $('#audioMeta').textContent = '';
+    if (state.blobUrl) { URL.revokeObjectURL(state.blobUrl); state.blobUrl = null; }
+    state.blob = null;
+    showErr(''); updateSave();
+  }
+  function showErr(msg) {
+    const e = $('#sheetErr');
+    e.textContent = msg || '';
+    e.classList.toggle('show', !!msg);
+  }
+  function updateSave() {
+    $('#save').disabled = !(state.blob && $('#vtext').value.trim().length > 0);
+  }
+  $('#openAdd').addEventListener('click', openSheet);
+  $('#cancel').addEventListener('click', closeSheet);
+  scrim.addEventListener('click', closeSheet);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !wrap.hidden) closeSheet(); });
+  $('#vtext').addEventListener('input', () => { showErr(''); updateSave(); });
+
+  // 文件选择
+  $('#pickFile').addEventListener('click', () => $('#file').click());
+  $('#file').addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (f) useBlob(f, f.name);
+  });
+
+  function useBlob(blob, name) {
+    showErr('');
+    if (state.blobUrl) URL.revokeObjectURL(state.blobUrl);
+    state.blob = blob;
+    state.blobUrl = URL.createObjectURL(blob);
+    const pv = $('#pv');
+    pv.src = state.blobUrl;
+    $('#audioCard').hidden = false;
+    $('#audioMeta').textContent = (name ? name + ' · ' : '') + (blob.size / 1024).toFixed(0) + ' KB';
+    pv.onloadedmetadata = () => {
+      $('#audioMeta').textContent = (name ? name + ' · ' : '') + fmtSec(pv.duration);
+      if (isFinite(pv.duration) && pv.duration > 30) {
+        showErr('参考音超过 30 秒，将只截取前 20 秒用于克隆。');
+      }
+    };
+    updateSave();
+  }
+
+  // 录音
+  async function startRecording() {
+    showErr('');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showErr('当前浏览器不支持录音，请改用「选择音频文件」。'); return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimes = ['audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+      const mime = mimes.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+      const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      state.recorder = rec; state.chunks = []; state.recStart = Date.now();
+      rec.ondataavailable = ev => { if (ev.data && ev.data.size) state.chunks.push(ev.data); };
+      rec.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        const blob = new Blob(state.chunks, { type: rec.mimeType || 'audio/webm' });
+        if (blob.size > 800) useBlob(blob, '录音.webm');
+        else showErr('没录到声音，请靠近麦克风再试。');
+      };
+      rec.start();
+      state.recording = true;
+      $('#recTitle').textContent = '停止录音';
+      $('#recSub').textContent = '正在录音…最多 30 秒';
+      $('#rec').setAttribute('aria-pressed', 'true');
+      state.recTimer = setInterval(() => {
+        const s = (Date.now() - state.recStart) / 1000;
+        $('#recTime').textContent = s.toFixed(1) + 's';
+        if (s >= 30) stopRecording();
+      }, 100);
+    } catch (err) {
+      showErr(err && err.name === 'NotAllowedError' ? '没有麦克风权限，请在浏览器地址栏允许后重试。' : '录音启动失败：' + (err.message || err));
+    }
+  }
+  function stopRecording(silent) {
+    if (state.recorder && state.recorder.state !== 'inactive') {
+      try { state.recorder.stop(); } catch (_) {}
+    }
+    clearInterval(state.recTimer); state.recTimer = null;
+    state.recording = false; state.recorder = null;
+    $('#recTitle').textContent = '现场录音';
+    $('#recSub').textContent = '用麦克风录一段 5–15 秒的话';
+    $('#recTime').textContent = '';
+    $('#rec').removeAttribute('aria-pressed');
+    if (!silent) state.recStart = 0;
+  }
+  $('#rec').addEventListener('click', () => { state.recording ? stopRecording() : startRecording(); });
+
+  // 自动识别文字
+  $('#asr').addEventListener('click', async () => {
+    if (!state.blob) { showErr('先选择音频或录一段音。'); return; }
+    const b = $('#asr'); b.disabled = true; b.textContent = '识别中…'; showErr('');
+    try {
+      const fd = new FormData();
+      const ext = extOf(state.blob.type);
+      fd.append('file', state.blob, 'ref.' + ext);
+      const d = await jfetch('/api/transcribe', { method: 'POST', body: fd });
+      if (d.text) { $('#vtext').value = d.text; updateSave(); }
+      else showErr('没有识别出文字，请手动填写参考文本。');
+    } catch (e) {
+      showErr('识别失败：' + e.message);
+    } finally { b.disabled = false; b.textContent = '自动识别文字'; }
+  });
+
+  // 保存
+  $('#save').addEventListener('click', async () => {
+    if (!state.blob) return;
+    const text = $('#vtext').value.trim();
+    if (!text) { showErr('需要填写参考文本。'); return; }
+    if (text.length < 2) { showErr('参考文本太短，请写完整。'); return; }
+    const b = $('#save'); b.disabled = true; b.textContent = '保存中…'; showErr('');
+    try {
+      const fd = new FormData();
+      fd.append('file', state.blob, 'ref.' + extOf(state.blob.type));
+      fd.append('name', $('#vname').value.trim());
+      fd.append('text', text);
+      const d = await jfetch('/api/voices', { method: 'POST', body: fd });
+      state.selected = d.id;
+      stopRecording(true);
+      await loadVoices();
+      sheet.classList.remove('open');
+      document.body.style.overflow = '';
+      setTimeout(() => { wrap.hidden = true; scrim.hidden = true; }, 320);
+      resetSheet();
+      setStatus('', `已添加音色「${d.label}」，可以开始合成了`);
+      $('#openAdd').focus();
+    } catch (e) {
+      showErr('保存失败：' + e.message);
+      b.disabled = false; b.textContent = '保存音色';
+    }
+  });
+
+  loadVoices();
+})();
+</script>
+</body>
+</html>

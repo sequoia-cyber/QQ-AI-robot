@@ -129,3 +129,10 @@ curl --resolve api.github.com:443:20.205.243.168 -X POST \
 | `model not found` | 桌面版把模型放在 `D://models` | `set OLLAMA_MODELS=D://models` |
 | PyPI 下 torch 只有 120MB CPU 版且 0.2MB/s | 国内直连 PyPI 极慢 | 从 download.pytorch.org 直下 cu121 wheel（15MB/s）再本地安装 |
 | 模型下载慢 | ollama registry 2-4MB/s | **优先去魔搭社区（ModelScope）下 GGUF，再 `ollama create`** |
+
+## 11. 语音克隆：导入 MP3 / 现场录音（2026-12-19）
+
+- 页面：`voice_clone/ui.html`（Apple HIG 风格，明暗自动；tokens 取自 apple-design skill）
+- 接口：`POST /api/voices`（multipart: file / name / text，text 为空则调 STT 8001 自动识别）、`POST /api/transcribe`、`DELETE /api/voices/{id}`；自定义音色存 `refs/u_*.wav` + `refs/voices.json`
+- 解码：优先 soundfile（mp3 / wav / ogg-opus / flac），webm 才回退 ffmpeg；浏览器录音优先 `audio/ogg;codecs=opus`
+- 坑：后台服务里 ffmpeg 偶发 rc=5（空 stderr）→ 重试 + 退避；子进程加 `stdin=DEVNULL, CREATE_NO_WINDOW`
