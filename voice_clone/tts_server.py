@@ -13,6 +13,7 @@ from pathlib import Path
 
 os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
 os.environ.setdefault("HF_HOME", r"F:\QQ-AI-Robot\voice_clone\hf")
+os.environ.setdefault("HF_HUB_OFFLINE", "1")   # 模型已缓存，禁止联网校验，否则会卡死几十秒~无限
 os.environ.setdefault("TORCH_HOME", r"F:\QQ-AI-Robot\voice_clone\torch")
 os.environ.setdefault("MODELSCOPE_CACHE", r"F:\QQ-AI-Robot\voice_clone\ms")
 
@@ -25,13 +26,33 @@ PORT = 8002
 # ---------------- 参考音（音色）配置 ----------------
 # voice 名 -> (wav 文件, 参考文本)
 VOICES = {
-    "tjy": ("ref_26.wav", "其实如果你从现在开始补 然后就是不睡觉然后也不做别的事情的话 应该到明天中午绝对是不玩了的"),
+    # tjy 用 ref_42：干净不串词（ref_26 会把参考句“绝对是不玩了的”带进输出）
+    "tjy": ("ref_42.wav", "我打算到时候跟我们班玩的比较好的那几个朋友,也就是我们的班干团体,我们到时候可以拍个照,我到时候发给你看。"),
     "tjy2": ("ref_33.wav", "我还以为是我那边那么多,就是都是从十八出来的,会很熟呢,结果感觉还好吧。"),
-    "tjy3": ("ref_42.wav", "我打算到时候跟我们班玩的比较好的那几个朋友,也就是我们的班干团体,我们到时候可以拍个照,我到时候发给你看。"),
+    "tjy3": ("ref_26.wav", "其实如果你从现在开始补 然后就是不睡觉然后也不做别的事情的话 应该到明天中午绝对是不玩了的"),
 }
 DEFAULT_VOICE = "tjy"
 MODEL_NAME = "F5TTS_v1_Base"
 NFE = 24          # 采样步数：24 兼顾速度/质量（32 更稳但慢 1/3）
+OLLAMA_URL = "http://127.0.0.1:11434"
+OLLAMA_MODEL = "qwen2.5:7b-instruct-q4_K_M"
+UNLOAD_OLLAMA = True   # 合成前把聊天模型从显存卸载，避免 8G 显存打架（否则 TTS 会慢到 200s）
+
+
+def _free_vram():
+    """让 Ollama 立即卸载模型，腾出显存给 F5-TTS；下一条聊天会自动重新加载（约 5s）"""
+    if not UNLOAD_OLLAMA:
+        return
+    try:
+        import urllib.request
+        req = urllib.request.Request(
+            f"{OLLAMA_URL}/api/generate",
+            data=json.dumps({"model": OLLAMA_MODEL, "keep_alive": 0}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        urllib.request.urlopen(req, timeout=8).read()
+    except Exception as e:
+        print("[tts] 卸载 ollama 失败(忽略):", e)
 
 _engine = None
 _lock = threading.Lock()
@@ -75,7 +96,8 @@ def split_text(t: str, limit: int = 40):
             buf = p
     if buf:
         out.append(buf)
-    return [x for x in out if x.strip()] or [t]
+    out = [x for x in out if re.search(r"[\u4e00-\u9fffA-Za-z0-9]", x)]   # 丢掉纯表情/标点段
+    return out or [t]
 
 
 def synth(text: str, voice: str = DEFAULT_VOICE, speed: float = 1.0) -> bytes:
@@ -86,15 +108,38 @@ def synth(text: str, voice: str = DEFAULT_VOICE, speed: float = 1.0) -> bytes:
     ref_wav = str(REFS / v[0])
     ref_txt = v[1]
     eng = get_engine()
+    _free_vram()
     chunks = split_text(text)
     audios = []
     sr = 24000
     for c in chunks:
-        wav, sr, _ = eng.infer(
-            ref_file=ref_wav, ref_text=ref_txt, gen_text=c,
-            speed=speed, nfe_step=NFE, show_info=lambda *a, **k: None,
-        )
-        audios.append(np.asarray(wav, dtype=np.float32))
+        a = None
+        # 去掉句尾标点再合成：F5 对“在呢。”这类短句+句号会合成出静音
+        c_tts = c.rstrip("。．.!！?？、,，;；~ 　")
+        if not c_tts:
+            continue
+        for _try in range(3):          # 太短的句子偶尔合成出静音，换种子重试
+            wav, sr, _ = eng.infer(
+                ref_file=ref_wav, ref_text=ref_txt, gen_text=c_tts,
+                speed=speed, nfe_step=NFE, remove_silence=False,
+                seed=None if _try == 0 else np.random.randint(1, 2**31 - 1),
+                show_info=lambda *a, **k: None,
+            )
+            a = np.asarray(wav, dtype=np.float32)
+            if float(np.sqrt((a ** 2).mean())) > 0.005:
+                break
+        if a is None:
+            continue
+        # 按字数估算合理时长，超长说明模型顺着参考音多念了 → 砍掉尾巴，避免串词露馅
+        n_chars = len(re.findall(r"[\u4e00-\u9fffA-Za-z0-9]", c))
+        expect = max(1.0, n_chars * 0.26 + 0.45) / max(speed, 0.5)
+        if a.size / sr > expect * 1.45:
+            cap = int(expect * 1.25 * sr)
+            fade = int(sr * 0.05)
+            a = a[:cap].copy()
+            if a.size > fade:
+                a[-fade:] *= np.linspace(1, 0, fade)
+        audios.append(a)
     audio = np.concatenate(audios) if len(audios) > 1 else audios[0]
     # 首尾淡入淡出 10ms，去爆音
     n = int(sr * 0.01)

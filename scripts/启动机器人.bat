@@ -13,7 +13,7 @@ ping -n 4 127.0.0.1 >nul
 
 cd /d "%~dp0voice_clone"
 echo [2/5] Starting voice clone TTS on 8002 ...
-start "VoiceClone" /min cmd /c "..\astrbot\.venv\Scripts\python.exe tts_server.py"
+start "VoiceClone" /min cmd /c "set HF_HUB_OFFLINE=1&& ..\astrbot\.venv\Scripts\python.exe tts_server.py"
 ping -n 4 127.0.0.1 >nul
 
 cd /d "%~dp0astrbot"
@@ -23,7 +23,7 @@ ping -n 14 127.0.0.1 >nul
 
 cd /d "%~dp0napcat\shell"
 echo [4/5] Starting NapCat ...
-start "NapCat" napcat.bat -q <BOT_QQ>
+start "NapCat" napcat.bat -q 3485312275
 
 echo.
 echo [5/5] All started.
